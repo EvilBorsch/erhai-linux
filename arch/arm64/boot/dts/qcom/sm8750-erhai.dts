@@ -1732,6 +1732,500 @@
 				};
 			};
 		};
+
+		/*
+		 * Shared CPU cluster/L3, DDR, video and PMIC thermal zones.
+		 * sm8750.dtsi and the PMIC dtsi files define hot/critical trips
+		 * (and 95 C passive trips on the PMICs) without cooling-maps,
+		 * leaving sustained 8-core + GPU/video loads able to trip
+		 * hardware PMIC Stage-3 thermal shutdown (~135 C) or 125 C SoC
+		 * critical power-off while individual CPU core zones stay below
+		 * full throttling and the battery pack is still below 49 C.
+		 */
+		cpuss-0-0-thermal {
+			polling-delay-passive = <250>;
+
+			trips {
+				cpuss_0_0_alert0: trip-point2 {
+					temperature = <95000>;
+					hysteresis = <3000>;
+					type = "passive";
+				};
+
+				cpuss_0_0_alert1: trip-point3 {
+					temperature = <100000>;
+					hysteresis = <3000>;
+					type = "passive";
+				};
+
+				cpuss_0_0_alert2: trip-point4 {
+					temperature = <105000>;
+					hysteresis = <3000>;
+					type = "passive";
+				};
+			};
+
+			cooling-maps {
+				map0 {
+					trip = <&cpuss_0_0_alert0>;
+					cooling-device = <&cpu0 0 4>,
+							 <&cpu1 0 4>,
+							 <&cpu2 0 4>,
+							 <&cpu3 0 4>,
+							 <&cpu4 0 4>,
+							 <&cpu5 0 4>;
+				};
+
+				map1 {
+					trip = <&cpuss_0_0_alert1>;
+					cooling-device = <&cpu0 0 9>,
+							 <&cpu1 0 9>,
+							 <&cpu2 0 9>,
+							 <&cpu3 0 9>,
+							 <&cpu4 0 9>,
+							 <&cpu5 0 9>;
+				};
+
+				map2 {
+					trip = <&cpuss_0_0_alert2>;
+					cooling-device = <&cpu0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
+							 <&cpu1 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
+							 <&cpu2 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
+							 <&cpu3 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
+							 <&cpu4 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
+							 <&cpu5 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+				};
+			};
+		};
+
+		cpuss-0-1-thermal {
+			polling-delay-passive = <250>;
+
+			trips {
+				cpuss_0_1_alert0: trip-point2 {
+					temperature = <95000>;
+					hysteresis = <3000>;
+					type = "passive";
+				};
+
+				cpuss_0_1_alert1: trip-point3 {
+					temperature = <100000>;
+					hysteresis = <3000>;
+					type = "passive";
+				};
+
+				cpuss_0_1_alert2: trip-point4 {
+					temperature = <105000>;
+					hysteresis = <3000>;
+					type = "passive";
+				};
+			};
+
+			cooling-maps {
+				map0 {
+					trip = <&cpuss_0_1_alert0>;
+					cooling-device = <&cpu0 0 4>,
+							 <&cpu1 0 4>,
+							 <&cpu2 0 4>,
+							 <&cpu3 0 4>,
+							 <&cpu4 0 4>,
+							 <&cpu5 0 4>;
+				};
+
+				map1 {
+					trip = <&cpuss_0_1_alert1>;
+					cooling-device = <&cpu0 0 9>,
+							 <&cpu1 0 9>,
+							 <&cpu2 0 9>,
+							 <&cpu3 0 9>,
+							 <&cpu4 0 9>,
+							 <&cpu5 0 9>;
+				};
+
+				map2 {
+					trip = <&cpuss_0_1_alert2>;
+					cooling-device = <&cpu0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
+							 <&cpu1 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
+							 <&cpu2 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
+							 <&cpu3 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
+							 <&cpu4 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
+							 <&cpu5 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+				};
+			};
+		};
+
+		cpuss-1-0-thermal {
+			polling-delay-passive = <250>;
+
+			trips {
+				cpuss_1_0_alert0: trip-point2 {
+					temperature = <95000>;
+					hysteresis = <3000>;
+					type = "passive";
+				};
+
+				cpuss_1_0_alert1: trip-point3 {
+					temperature = <100000>;
+					hysteresis = <3000>;
+					type = "passive";
+				};
+
+				cpuss_1_0_alert2: trip-point4 {
+					temperature = <105000>;
+					hysteresis = <3000>;
+					type = "passive";
+				};
+			};
+
+			cooling-maps {
+				map0 {
+					trip = <&cpuss_1_0_alert0>;
+					cooling-device = <&cpu6 0 4>,
+							 <&cpu7 0 4>;
+				};
+
+				map1 {
+					trip = <&cpuss_1_0_alert1>;
+					cooling-device = <&cpu6 0 9>,
+							 <&cpu7 0 9>;
+				};
+
+				map2 {
+					trip = <&cpuss_1_0_alert2>;
+					cooling-device = <&cpu6 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
+							 <&cpu7 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+				};
+			};
+		};
+
+		cpuss-1-1-thermal {
+			polling-delay-passive = <250>;
+
+			trips {
+				cpuss_1_1_alert0: trip-point2 {
+					temperature = <95000>;
+					hysteresis = <3000>;
+					type = "passive";
+				};
+
+				cpuss_1_1_alert1: trip-point3 {
+					temperature = <100000>;
+					hysteresis = <3000>;
+					type = "passive";
+				};
+
+				cpuss_1_1_alert2: trip-point4 {
+					temperature = <105000>;
+					hysteresis = <3000>;
+					type = "passive";
+				};
+			};
+
+			cooling-maps {
+				map0 {
+					trip = <&cpuss_1_1_alert0>;
+					cooling-device = <&cpu6 0 4>,
+							 <&cpu7 0 4>;
+				};
+
+				map1 {
+					trip = <&cpuss_1_1_alert1>;
+					cooling-device = <&cpu6 0 9>,
+							 <&cpu7 0 9>;
+				};
+
+				map2 {
+					trip = <&cpuss_1_1_alert2>;
+					cooling-device = <&cpu6 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
+							 <&cpu7 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+				};
+			};
+		};
+
+		ddr-thermal {
+			polling-delay-passive = <250>;
+
+			trips {
+				ddr_alert0: trip-point2 {
+					temperature = <95000>;
+					hysteresis = <3000>;
+					type = "passive";
+				};
+
+				ddr_alert1: trip-point3 {
+					temperature = <105000>;
+					hysteresis = <3000>;
+					type = "passive";
+				};
+			};
+
+			cooling-maps {
+				map0 {
+					trip = <&ddr_alert0>;
+					cooling-device = <&cpu0 0 9>,
+							 <&cpu1 0 9>,
+							 <&cpu2 0 9>,
+							 <&cpu3 0 9>,
+							 <&cpu4 0 9>,
+							 <&cpu5 0 9>,
+							 <&cpu6 0 9>,
+							 <&cpu7 0 9>;
+				};
+
+				map1 {
+					trip = <&ddr_alert0>;
+					cooling-device = <&gpu 0 7>;
+				};
+
+				map2 {
+					trip = <&ddr_alert1>;
+					cooling-device = <&cpu0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
+							 <&cpu1 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
+							 <&cpu2 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
+							 <&cpu3 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
+							 <&cpu4 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
+							 <&cpu5 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
+							 <&cpu6 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
+							 <&cpu7 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+				};
+
+				map3 {
+					trip = <&ddr_alert1>;
+					cooling-device = <&gpu THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+				};
+			};
+		};
+
+		video-thermal {
+			polling-delay-passive = <250>;
+
+			trips {
+				video_alert0: trip-point2 {
+					temperature = <95000>;
+					hysteresis = <3000>;
+					type = "passive";
+				};
+
+				video_alert1: trip-point3 {
+					temperature = <105000>;
+					hysteresis = <3000>;
+					type = "passive";
+				};
+			};
+
+			cooling-maps {
+				map0 {
+					trip = <&video_alert0>;
+					cooling-device = <&cpu0 0 9>,
+							 <&cpu1 0 9>,
+							 <&cpu2 0 9>,
+							 <&cpu3 0 9>,
+							 <&cpu4 0 9>,
+							 <&cpu5 0 9>,
+							 <&cpu6 0 9>,
+							 <&cpu7 0 9>;
+				};
+
+				map1 {
+					trip = <&video_alert0>;
+					cooling-device = <&gpu 0 7>;
+				};
+
+				map2 {
+					trip = <&video_alert1>;
+					cooling-device = <&cpu0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
+							 <&cpu1 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
+							 <&cpu2 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
+							 <&cpu3 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
+							 <&cpu4 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
+							 <&cpu5 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
+							 <&cpu6 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
+							 <&cpu7 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+				};
+
+				map3 {
+					trip = <&video_alert1>;
+					cooling-device = <&gpu THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+				};
+			};
+		};
+
+		pm8550-thermal {
+			trips {
+				pm8550_alert0: trip0 {
+					hysteresis = <3000>;
+				};
+			};
+
+			cooling-maps {
+				map0 {
+					trip = <&pm8550_alert0>;
+					cooling-device = <&cpu0 0 THERMAL_NO_LIMIT>,
+							 <&cpu1 0 THERMAL_NO_LIMIT>,
+							 <&cpu2 0 THERMAL_NO_LIMIT>,
+							 <&cpu3 0 THERMAL_NO_LIMIT>,
+							 <&cpu4 0 THERMAL_NO_LIMIT>,
+							 <&cpu5 0 THERMAL_NO_LIMIT>,
+							 <&cpu6 0 THERMAL_NO_LIMIT>,
+							 <&cpu7 0 THERMAL_NO_LIMIT>;
+				};
+
+				map1 {
+					trip = <&pm8550_alert0>;
+					cooling-device = <&gpu 0 THERMAL_NO_LIMIT>;
+				};
+			};
+		};
+
+		pm8550ve-thermal {
+			trips {
+				pm8550ve_alert0: trip0 {};
+			};
+
+			cooling-maps {
+				map0 {
+					trip = <&pm8550ve_alert0>;
+					cooling-device = <&cpu0 0 THERMAL_NO_LIMIT>,
+							 <&cpu1 0 THERMAL_NO_LIMIT>,
+							 <&cpu2 0 THERMAL_NO_LIMIT>,
+							 <&cpu3 0 THERMAL_NO_LIMIT>,
+							 <&cpu4 0 THERMAL_NO_LIMIT>,
+							 <&cpu5 0 THERMAL_NO_LIMIT>,
+							 <&cpu6 0 THERMAL_NO_LIMIT>,
+							 <&cpu7 0 THERMAL_NO_LIMIT>;
+				};
+
+				map1 {
+					trip = <&pm8550ve_alert0>;
+					cooling-device = <&gpu 0 THERMAL_NO_LIMIT>;
+				};
+			};
+		};
+
+		pmih0108-thermal {
+			trips {
+				pmih0108_alert0: trip0 {};
+			};
+
+			cooling-maps {
+				map0 {
+					trip = <&pmih0108_alert0>;
+					cooling-device = <&cpu0 0 THERMAL_NO_LIMIT>,
+							 <&cpu1 0 THERMAL_NO_LIMIT>,
+							 <&cpu2 0 THERMAL_NO_LIMIT>,
+							 <&cpu3 0 THERMAL_NO_LIMIT>,
+							 <&cpu4 0 THERMAL_NO_LIMIT>,
+							 <&cpu5 0 THERMAL_NO_LIMIT>,
+							 <&cpu6 0 THERMAL_NO_LIMIT>,
+							 <&cpu7 0 THERMAL_NO_LIMIT>;
+				};
+
+				map1 {
+					trip = <&pmih0108_alert0>;
+					cooling-device = <&gpu 0 THERMAL_NO_LIMIT>;
+				};
+			};
+		};
+
+		pm8550ve-d-thermal {
+			trips {
+				pm8550ve_d_alert0: trip0 {};
+			};
+
+			cooling-maps {
+				map0 {
+					trip = <&pm8550ve_d_alert0>;
+					cooling-device = <&cpu0 0 THERMAL_NO_LIMIT>,
+							 <&cpu1 0 THERMAL_NO_LIMIT>,
+							 <&cpu2 0 THERMAL_NO_LIMIT>,
+							 <&cpu3 0 THERMAL_NO_LIMIT>,
+							 <&cpu4 0 THERMAL_NO_LIMIT>,
+							 <&cpu5 0 THERMAL_NO_LIMIT>,
+							 <&cpu6 0 THERMAL_NO_LIMIT>,
+							 <&cpu7 0 THERMAL_NO_LIMIT>;
+				};
+
+				map1 {
+					trip = <&pm8550ve_d_alert0>;
+					cooling-device = <&gpu 0 THERMAL_NO_LIMIT>;
+				};
+			};
+		};
+
+		pm8550ve-f-thermal {
+			trips {
+				pm8550ve_f_alert0: trip0 {};
+			};
+
+			cooling-maps {
+				map0 {
+					trip = <&pm8550ve_f_alert0>;
+					cooling-device = <&cpu0 0 THERMAL_NO_LIMIT>,
+							 <&cpu1 0 THERMAL_NO_LIMIT>,
+							 <&cpu2 0 THERMAL_NO_LIMIT>,
+							 <&cpu3 0 THERMAL_NO_LIMIT>,
+							 <&cpu4 0 THERMAL_NO_LIMIT>,
+							 <&cpu5 0 THERMAL_NO_LIMIT>,
+							 <&cpu6 0 THERMAL_NO_LIMIT>,
+							 <&cpu7 0 THERMAL_NO_LIMIT>;
+				};
+
+				map1 {
+					trip = <&pm8550ve_f_alert0>;
+					cooling-device = <&gpu 0 THERMAL_NO_LIMIT>;
+				};
+			};
+		};
+
+		pm8550ve-g-thermal {
+			trips {
+				pm8550ve_g_alert0: trip0 {};
+			};
+
+			cooling-maps {
+				map0 {
+					trip = <&pm8550ve_g_alert0>;
+					cooling-device = <&cpu0 0 THERMAL_NO_LIMIT>,
+							 <&cpu1 0 THERMAL_NO_LIMIT>,
+							 <&cpu2 0 THERMAL_NO_LIMIT>,
+							 <&cpu3 0 THERMAL_NO_LIMIT>,
+							 <&cpu4 0 THERMAL_NO_LIMIT>,
+							 <&cpu5 0 THERMAL_NO_LIMIT>,
+							 <&cpu6 0 THERMAL_NO_LIMIT>,
+							 <&cpu7 0 THERMAL_NO_LIMIT>;
+				};
+
+				map1 {
+					trip = <&pm8550ve_g_alert0>;
+					cooling-device = <&gpu 0 THERMAL_NO_LIMIT>;
+				};
+			};
+		};
+
+		pm8550vs-j-thermal {
+			trips {
+				pm8550vs_j_alert0: trip0 {};
+			};
+
+			cooling-maps {
+				map0 {
+					trip = <&pm8550vs_j_alert0>;
+					cooling-device = <&cpu0 0 THERMAL_NO_LIMIT>,
+							 <&cpu1 0 THERMAL_NO_LIMIT>,
+							 <&cpu2 0 THERMAL_NO_LIMIT>,
+							 <&cpu3 0 THERMAL_NO_LIMIT>,
+							 <&cpu4 0 THERMAL_NO_LIMIT>,
+							 <&cpu5 0 THERMAL_NO_LIMIT>,
+							 <&cpu6 0 THERMAL_NO_LIMIT>,
+							 <&cpu7 0 THERMAL_NO_LIMIT>;
+				};
+
+				map1 {
+					trip = <&pm8550vs_j_alert0>;
+					cooling-device = <&gpu 0 THERMAL_NO_LIMIT>;
+				};
+			};
+		};
 	};
 
 	vph_pwr: vph-pwr-regulator {
