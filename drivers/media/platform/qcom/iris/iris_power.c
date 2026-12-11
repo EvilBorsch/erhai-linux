@@ -129,6 +129,7 @@ int iris_scale_power(struct iris_inst *inst)
 		if (ret < 0)
 			return ret;
 
+		pm_runtime_mark_last_busy(core->dev);
 		pm_runtime_put_autosuspend(core->dev);
 	}
 

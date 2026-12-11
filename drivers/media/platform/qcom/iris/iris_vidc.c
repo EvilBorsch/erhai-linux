@@ -176,7 +176,8 @@ int iris_open(struct file *filp)
 		return ret;
 	}
 
-	pm_runtime_put_sync(core->dev);
+	pm_runtime_mark_last_busy(core->dev);
+	pm_runtime_put_autosuspend(core->dev);
 
 	inst = core->hfi_sys_ops->sys_get_instance();
 	if (!inst)

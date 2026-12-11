@@ -244,6 +244,11 @@ static void iris_vpu_disable_irq(struct iris_core *core)
 
 void iris_vpu_power_off(struct iris_core *core)
 {
+	if (!core->power_enabled)
+		return;
+
+	core->power_enabled = false;
+
 	if (!iris_vpu_watchdog(core, core->intr_status))
 		iris_vpu_disable_irq(core);
 
@@ -510,6 +515,9 @@ int iris_vpu_power_on(struct iris_core *core)
 	u32 freq;
 	int ret;
 
+	if (core->power_enabled)
+		return 0;
+
 	ret = iris_set_icc_bw(core, INT_MAX);
 	if (ret)
 		goto err;
@@ -532,6 +540,7 @@ int iris_vpu_power_on(struct iris_core *core)
 	core->iris_platform_data->vpu_ops->interrupt_init(core);
 	core->intr_status = 0;
 	enable_irq(core->irq);
+	core->power_enabled = true;
 
 	return 0;
 

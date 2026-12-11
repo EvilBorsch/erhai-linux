@@ -72,6 +72,7 @@ struct qcom_ubwc_cfg_data;
  * @debug_queue: shared interface queue to receive debug info from firmware
  * @lock: a lock for this strucure
  * @irq_disabling: flag to indicate an IRQ-disable is in-progress
+ * @power_enabled: whether VPU clocks, power domains and IRQ are enabled
  * @irq_disable_waitqueue: waitqueue to wait for the IRQ-disable to complete
  * @response_packet: a pointer to response packet from fw to driver
  * @header_id: id of packet header
@@ -120,6 +121,7 @@ struct iris_core {
 	struct iris_iface_q_info		debug_queue;
 	struct mutex				lock; /* lock for core related operations */
 	bool					irq_disabling;
+	bool					power_enabled;
 	wait_queue_head_t			irq_disable_waitqueue;
 	u8					*response_packet;
 	u32					header_id;
