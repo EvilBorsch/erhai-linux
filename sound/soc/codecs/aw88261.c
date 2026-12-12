@@ -865,16 +865,37 @@ static int aw88261_set_tdm_slot(struct snd_soc_dai *dai,
  * some CPU DAIs only provide once they have been triggered. Start the
  * amplifier when the stream is unmuted at trigger time, after the CPU DAI.
  */
+static void aw88261_startup_work(struct work_struct *work)
+{
+	struct aw88261 *aw88261 =
+		container_of(work, struct aw88261, start_work.work);
+
+	guard(mutex)(&aw88261->lock);
+	if (!aw88261->pstream)
+		return;
+
+	aw88261_start(aw88261);
+}
+
 static int aw88261_mute_stream(struct snd_soc_dai *dai, int mute, int stream)
 {
 	struct aw88261 *aw88261 = snd_soc_component_get_drvdata(dai->component);
 
-	mutex_lock(&aw88261->lock);
-	if (mute)
-		aw88261_dev_stop(aw88261->aw_pa);
-	else
-		aw88261_start(aw88261);
-	mutex_unlock(&aw88261->lock);
+	if (mute) {
+		scoped_guard(mutex, &aw88261->lock)
+			aw88261->pstream = false;
+		cancel_delayed_work_sync(&aw88261->start_work);
+		scoped_guard(mutex, &aw88261->lock) {
+			if (!aw88261->pstream)
+				aw88261_dev_stop(aw88261->aw_pa);
+		}
+	} else {
+		scoped_guard(mutex, &aw88261->lock) {
+			aw88261->pstream = true;
+			queue_delayed_work(system_dfl_wq,
+					   &aw88261->start_work, 0);
+		}
+	}
 
 	return 0;
 }
@@ -1021,6 +1042,7 @@ static int aw88261_volume_set(struct snd_kcontrol *kcontrol,
 
 	value = AW88261_MUTE_VOL - (value * 2);
 
+	guard(mutex)(&aw88261->lock);
 	if (vol_desc->ctl_volume != value) {
 		vol_desc->ctl_volume = value;
 		aw88261_dev_set_volume(aw88261->aw_pa, vol_desc->ctl_volume);
@@ -1048,6 +1070,7 @@ static int aw88261_mute_put(struct snd_kcontrol *kcontrol,
 	struct aw88261 *aw88261 = snd_soc_component_get_drvdata(codec);
 	bool mute = !ucontrol->value.integer.value[0];
 
+	guard(mutex)(&aw88261->lock);
 	if (aw88261->mute_st == mute)
 		return 0;
 
@@ -1246,8 +1269,18 @@ static int aw88261_codec_probe(struct snd_soc_component *component)
 	return ret;
 }
 
+static void aw88261_codec_remove(struct snd_soc_component *component)
+{
+	struct aw88261 *aw88261 = snd_soc_component_get_drvdata(component);
+
+	scoped_guard(mutex, &aw88261->lock)
+		aw88261->pstream = false;
+	cancel_delayed_work_sync(&aw88261->start_work);
+}
+
 static const struct snd_soc_component_driver soc_codec_dev_aw88261 = {
 	.probe = aw88261_codec_probe,
+	.remove = aw88261_codec_remove,
 };
 
 static void aw88261_parse_channel_dt(struct aw88261 *aw88261)
@@ -1331,6 +1364,7 @@ static int aw88261_i2c_probe(struct i2c_client *i2c)
 	aw88261->rxr_slotvld_mask = 1 << AW88261_I2S_RXR_SLOTVLD_START_BIT;
 
 	mutex_init(&aw88261->lock);
+	INIT_DELAYED_WORK(&aw88261->start_work, aw88261_startup_work);
 
 	i2c_set_clientdata(i2c, aw88261);
 
