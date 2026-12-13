@@ -83,6 +83,8 @@ static void iris_vpu33_quiesce_hardware(struct iris_core *core)
 
 	dev_err(core->dev, "video hw is power on\n");
 
+	dev_pm_genpd_set_hwmode(core->pmdomain_tbl->pd_devs[IRIS_HW_POWER_DOMAIN], false);
+
 	value = readl(core->reg_base + WRAPPER_CORE_CLOCK_CONFIG);
 	if (value)
 		writel(CORE_CLK_RUN, core->reg_base + WRAPPER_CORE_CLOCK_CONFIG);
@@ -91,7 +93,7 @@ static void iris_vpu33_quiesce_hardware(struct iris_core *core)
 		ret = readl_poll_timeout(core->reg_base + VCODEC_SS_IDLE_STATUSN + 4 * i,
 					 reg_val, reg_val & 0x400000, 2000, 20000);
 		if (ret)
-			return;
+			goto reset_bridge;
 	}
 
 	/* Retry up to 1000 times as recommended by hardware documentation */
@@ -99,7 +101,7 @@ static void iris_vpu33_quiesce_hardware(struct iris_core *core)
 		/* set MNoC to low power */
 		writel(REQ_POWER_DOWN_PREP, core->reg_base + AON_WRAPPER_MVP_NOC_LPI_CONTROL);
 
-		udelay(15);
+		usleep_range(10, 20);
 
 		value = readl(core->reg_base + AON_WRAPPER_MVP_NOC_LPI_STATUS);
 
@@ -111,20 +113,19 @@ static void iris_vpu33_quiesce_hardware(struct iris_core *core)
 
 		writel(0, core->reg_base + AON_WRAPPER_MVP_NOC_LPI_CONTROL);
 
-		udelay(15);
+		usleep_range(10, 20);
 
 	} while (++count < 1000);
 
 	if (!handshake_done && handshake_busy)
-		dev_err(core->dev, "LPI handshake timeout\n");
+		dev_err(core->dev, "LPI handshake timeout (status=%#x)\n", value);
 
-	ret = readl_poll_timeout(core->reg_base + AON_WRAPPER_MVP_NOC_LPI_STATUS,
-				 reg_val, reg_val & BIT(0), 200, 2000);
-	if (ret)
-		return;
+	readl_poll_timeout(core->reg_base + AON_WRAPPER_MVP_NOC_LPI_STATUS,
+			   reg_val, reg_val & BIT(0), 200, 2000);
 
 	writel(0, core->reg_base + AON_WRAPPER_MVP_NOC_LPI_CONTROL);
 
+reset_bridge:
 	writel(CORE_BRIDGE_SW_RESET | CORE_BRIDGE_HW_RESET_DISABLE,
 	       core->reg_base + CPU_CS_AHB_BRIDGE_SYNC_RESET);
 	writel(CORE_BRIDGE_HW_RESET_DISABLE, core->reg_base + CPU_CS_AHB_BRIDGE_SYNC_RESET);

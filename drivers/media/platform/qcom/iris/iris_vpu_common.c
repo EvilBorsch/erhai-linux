@@ -157,12 +157,12 @@ int iris_vpu_prepare_pc(struct iris_core *core)
 		goto skip_power_off;
 
 	ret = readl_poll_timeout(core->reg_base + CTRL_STATUS, val,
-				 val & CTRL_STATUS_PC_READY, 250, 2500);
+				 val & CTRL_STATUS_PC_READY, 250, 50000);
 	if (ret)
 		goto skip_power_off;
 
 	ret = readl_poll_timeout(core->reg_base + WRAPPER_TZ_CPU_STATUS,
-				 val, val & BIT(0), 250, 2500);
+				 val, val & BIT(0), 250, 50000);
 	if (ret)
 		goto skip_power_off;
 
@@ -252,9 +252,9 @@ void iris_vpu_power_off(struct iris_core *core)
 	if (!iris_vpu_watchdog(core, core->intr_status))
 		iris_vpu_disable_irq(core);
 
-	iris_opp_set_rate(core->dev, 0);
 	core->iris_platform_data->vpu_ops->power_off_hw(core);
 	core->iris_platform_data->vpu_ops->power_off_controller(core);
+	iris_opp_set_rate(core->dev, 0);
 	iris_unset_icc_bw(core);
 }
 
@@ -355,8 +355,10 @@ int iris_vpu35_vpu4x_power_off_controller(struct iris_core *core)
 
 	ret = readl_poll_timeout(core->reg_base + WRAPPER_IRIS_CPU_NOC_LPI_STATUS,
 				 val, val & BIT(0), 200, 2000);
-	if (ret)
+	if (ret) {
+		writel(0, core->reg_base + WRAPPER_IRIS_CPU_NOC_LPI_CONTROL);
 		goto disable_power;
+	}
 
 	writel(0, core->reg_base + WRAPPER_IRIS_CPU_NOC_LPI_CONTROL);
 
@@ -384,8 +386,10 @@ int iris_vpu35_vpu4x_power_off_controller(struct iris_core *core)
 
 	ret = readl_poll_timeout(core->reg_base + AON_WRAPPER_MVP_VIDEO_CTL_NOC_LPI_STATUS,
 				 val, val & BIT(0), 200, 2000);
-	if (ret)
+	if (ret) {
+		writel(0, core->reg_base + AON_WRAPPER_MVP_VIDEO_CTL_NOC_LPI_CONTROL);
 		goto disable_power;
+	}
 
 	writel(0, core->reg_base + AON_WRAPPER_MVP_VIDEO_CTL_NOC_LPI_CONTROL);
 

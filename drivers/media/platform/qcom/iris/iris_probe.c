@@ -269,22 +269,13 @@ static void iris_sys_error_handler(struct work_struct *work)
 {
 	struct iris_core *core =
 			container_of(work, struct iris_core, sys_error_handler.work);
-	int ret;
 
+	/*
+	 * Tear the crashed core down to IRIS_CORE_DEINIT and leave it powered
+	 * off so existing error-state instances can close and unmap DMA
+	 * buffers safely. The next iris_open() will re-initialize cleanly.
+	 */
 	iris_core_deinit(core);
-
-	ret = pm_runtime_resume_and_get(core->dev);
-	if (ret < 0)
-		return;
-
-	ret = iris_core_init(core);
-	if (ret) {
-		pm_runtime_put_sync(core->dev);
-		return;
-	}
-
-	pm_runtime_mark_last_busy(core->dev);
-	pm_runtime_put_autosuspend(core->dev);
 }
 
 static int iris_probe(struct platform_device *pdev)

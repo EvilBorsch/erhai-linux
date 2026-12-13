@@ -165,6 +165,8 @@ int iris_open(struct file *filp)
 	else
 		return -EINVAL;
 
+	flush_delayed_work(&core->sys_error_handler);
+
 	ret = pm_runtime_resume_and_get(core->dev);
 	if (ret < 0)
 		return ret;
@@ -257,7 +259,7 @@ static void iris_session_close(struct iris_inst *inst)
 	bool wait_for_response = true;
 	int ret;
 
-	if (inst->state == IRIS_INST_DEINIT)
+	if (inst->state == IRIS_INST_DEINIT || inst->state == IRIS_INST_ERROR)
 		return;
 
 	reinit_completion(&inst->completion);

@@ -124,18 +124,19 @@ int iris_scale_power(struct iris_inst *inst)
 	struct iris_core *core = inst->core;
 	int ret;
 
-	if (pm_runtime_suspended(core->dev)) {
-		ret = pm_runtime_resume_and_get(core->dev);
-		if (ret < 0)
-			return ret;
-
-		pm_runtime_mark_last_busy(core->dev);
-		pm_runtime_put_autosuspend(core->dev);
-	}
+	ret = pm_runtime_resume_and_get(core->dev);
+	if (ret < 0)
+		return ret;
 
 	ret = iris_scale_clocks(inst);
 	if (ret)
-		return ret;
+		goto put;
 
-	return iris_vote_interconnects(inst);
+	ret = iris_vote_interconnects(inst);
+
+put:
+	pm_runtime_mark_last_busy(core->dev);
+	pm_runtime_put_autosuspend(core->dev);
+
+	return ret;
 }
