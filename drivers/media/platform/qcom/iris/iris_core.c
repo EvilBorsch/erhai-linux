@@ -59,8 +59,8 @@ int iris_core_init(struct iris_core *core)
 		ret = 0;
 		goto exit;
 	} else if (core->state == IRIS_CORE_ERROR) {
-		ret = -EINVAL;
-		goto error;
+		ret = -EAGAIN;
+		goto exit;
 	}
 
 	core->state = IRIS_CORE_INIT;
