@@ -2267,6 +2267,7 @@ enum wmi_tlv_service {
 
 	WMI_MAX_EXT_SERVICE = 256,
 
+	WMI_TLV_SERVICE_PASSIVE_SCAN_START_TIME_ENHANCE = 263,
 	WMI_TLV_SERVICE_SCAN_CONFIG_PER_CHANNEL = 265,
 
 	WMI_TLV_SERVICE_EXT_TPC_REG_SUPPORT = 280,
@@ -3565,6 +3566,7 @@ struct  wmi_start_scan_cmd {
 #define WMI_SCAN_ENABLE_IE_WHTELIST_IN_PROBE_REQ 0x100000
 
 #define WMI_SCAN_DWELL_MODE_MASK GENMASK(23, 21)
+#define WMI_SCAN_FLAG_EXT_PASSIVE_SCAN_START_TIME_ENHANCE	0x00000800
 
 #define WMI_SCAN_CONFIG_PER_CHANNEL_MASK	GENMASK(19, 0)
 #define WMI_SCAN_CH_FLAG_SCAN_ONLY_IF_RNR_FOUND	BIT(20)
@@ -3654,6 +3656,7 @@ struct ath12k_wmi_scan_req_arg {
 	    scan_f_5ghz:1,
 	    scan_f_80mhz:1;
 	enum scan_dwelltime_adaptive_mode adaptive_dwell_time_mode;
+	u32 scan_ctrl_flags_ext;
 	u32 burst_duration;
 	u32 num_chan;
 	u32 num_bssid;
