@@ -288,8 +288,58 @@ int ath12k_core_resume_early(struct ath12k_base *ab)
 }
 EXPORT_SYMBOL(ath12k_core_resume_early);
 
+static void ath12k_core_restore_reg_cc(struct ath12k_base *ab)
+{
+	struct ieee80211_regdomain *default_regd;
+	struct ath12k *ar;
+	long time_left;
+	bool same_cc;
+	int i, ret;
+
+	if (!ab->hw_params->current_cc_support)
+		return;
+
+	for (i = 0; i < ab->num_radios; i++) {
+		struct wmi_set_current_country_arg arg = {};
+
+		ar = ab->pdevs[i].ar;
+		if (!ar || !ar->ah || !ar->alpha2[0] || !ar->alpha2[1])
+			continue;
+
+		same_cc = false;
+		spin_lock_bh(&ab->base_lock);
+		default_regd = ab->default_regd[ar->pdev_idx];
+		if (default_regd)
+			same_cc = !memcmp(default_regd->alpha2, ar->alpha2, 2);
+		spin_unlock_bh(&ab->base_lock);
+
+		if (same_cc)
+			continue;
+
+		memcpy(&arg.alpha2, ar->alpha2, 2);
+		reinit_completion(&ar->regd_update_completed);
+		ar->ah->regd_updated = false;
+
+		ret = ath12k_wmi_send_set_current_country_cmd(ar, &arg);
+		if (ret) {
+			ath12k_warn(ab,
+				    "failed to set country code during resume: %d\n",
+				    ret);
+			complete_all(&ar->regd_update_completed);
+			continue;
+		}
+
+		time_left = wait_for_completion_timeout(&ar->regd_update_completed,
+							ATH12K_REG_UPDATE_TIMEOUT_HZ);
+		if (time_left == 0)
+			ath12k_warn(ab,
+				    "timeout waiting for regulatory update during resume\n");
+	}
+}
+
 int ath12k_core_resume(struct ath12k_base *ab)
 {
+	bool resuming;
 	long time_left;
 	int ret;
 
@@ -297,6 +347,7 @@ int ath12k_core_resume(struct ath12k_base *ab)
 	if (ret <= 0)
 		return ret;
 
+	resuming = READ_ONCE(ab->resuming);
 	time_left = wait_for_completion_timeout(&ab->restart_completed,
 						ATH12K_RESET_TIMEOUT_HZ);
 	WRITE_ONCE(ab->resuming, false);
@@ -304,6 +355,9 @@ int ath12k_core_resume(struct ath12k_base *ab)
 		ath12k_warn(ab, "timeout while waiting for restart complete");
 		return -ETIMEDOUT;
 	}
+
+	if (resuming)
+		ath12k_core_restore_reg_cc(ab);
 
 	return 0;
 }
