@@ -67,16 +67,45 @@ static void aw88261_dev_amppd(struct aw_device *aw_dev, bool amppd)
 				~AW88261_AMPPD_MASK, AW88261_AMPPD_WORKING_VALUE);
 }
 
+static void aw88261_dev_fade_in(struct aw_device *aw_dev)
+{
+	unsigned int target = min(aw_dev->volume_desc.ctl_volume,
+				  (unsigned int)AW88261_MUTE_VOL);
+	int vol;
+
+	for (vol = AW88261_MUTE_VOL; vol > (int)target; vol -= AW88261_FADE_IN_STEP_DB) {
+		aw88261_dev_set_volume(aw_dev, vol);
+		usleep_range(AW88261_FADE_IN_TIME_US, AW88261_FADE_IN_TIME_US + 10);
+	}
+
+	aw88261_dev_set_volume(aw_dev, target);
+}
+
+static void aw88261_dev_fade_out(struct aw_device *aw_dev)
+{
+	unsigned int start = min(aw_dev->volume_desc.ctl_volume,
+				 (unsigned int)AW88261_MUTE_VOL);
+	unsigned int vol;
+
+	for (vol = start; vol < AW88261_MUTE_VOL; vol += AW88261_FADE_OUT_STEP_DB) {
+		aw88261_dev_set_volume(aw_dev, vol);
+		usleep_range(AW88261_FADE_OUT_TIME_US, AW88261_FADE_OUT_TIME_US + 10);
+	}
+
+	aw88261_dev_set_volume(aw_dev, AW88261_MUTE_VOL);
+}
+
 static void aw88261_dev_mute(struct aw_device *aw_dev, bool is_mute)
 {
 	if (is_mute) {
-		aw88261_dev_set_volume(aw_dev, AW88261_MUTE_VOL);
+		aw88261_dev_fade_out(aw_dev);
 		regmap_update_bits(aw_dev->regmap, AW88261_SYSCTRL_REG,
 				~AW88261_HMUTE_MASK, AW88261_HMUTE_ENABLE_VALUE);
 	} else {
+		aw88261_dev_set_volume(aw_dev, AW88261_MUTE_VOL);
 		regmap_update_bits(aw_dev->regmap, AW88261_SYSCTRL_REG,
 				~AW88261_HMUTE_MASK, AW88261_HMUTE_DISABLE_VALUE);
-		aw88261_dev_set_volume(aw_dev, aw_dev->volume_desc.ctl_volume);
+		aw88261_dev_fade_in(aw_dev);
 	}
 }
 
@@ -536,12 +565,11 @@ static int aw88261_dev_start(struct aw88261 *aw88261)
 
 	aw88261_reg_force_set(aw88261);
 
-	/* close uls mute */
-	aw88261_dev_uls_hmute(aw_dev, false);
-
 	/* close mute */
-	if (!aw88261->mute_st)
+	if (!aw88261->mute_st) {
+		aw88261_dev_uls_hmute(aw_dev, false);
 		aw88261_dev_mute(aw_dev, false);
+	}
 
 	/* clear inturrupt */
 	aw88261_dev_clear_int_status(aw_dev);
@@ -572,9 +600,9 @@ static int aw88261_dev_stop(struct aw_device *aw_dev)
 	/* clear inturrupt */
 	aw88261_dev_clear_int_status(aw_dev);
 
-	aw88261_dev_uls_hmute(aw_dev, true);
-	/* set mute */
+	/* fade out before hard mute */
 	aw88261_dev_mute(aw_dev, true);
+	aw88261_dev_uls_hmute(aw_dev, true);
 
 	/* close tx feedback */
 	aw88261_dev_i2s_tx_enable(aw_dev, false);
@@ -1045,7 +1073,8 @@ static int aw88261_volume_set(struct snd_kcontrol *kcontrol,
 	guard(mutex)(&aw88261->lock);
 	if (vol_desc->ctl_volume != value) {
 		vol_desc->ctl_volume = value;
-		aw88261_dev_set_volume(aw88261->aw_pa, vol_desc->ctl_volume);
+		if (aw88261->aw_pa->status == AW88261_DEV_PW_ON && !aw88261->mute_st)
+			aw88261_dev_set_volume(aw88261->aw_pa, vol_desc->ctl_volume);
 
 		return 1;
 	}
@@ -1075,8 +1104,15 @@ static int aw88261_mute_put(struct snd_kcontrol *kcontrol,
 		return 0;
 
 	aw88261->mute_st = mute;
-	if (aw88261->aw_pa->status == AW88261_DEV_PW_ON)
-		aw88261_dev_mute(aw88261->aw_pa, mute);
+	if (aw88261->aw_pa->status == AW88261_DEV_PW_ON) {
+		if (mute) {
+			aw88261_dev_mute(aw88261->aw_pa, true);
+			aw88261_dev_uls_hmute(aw88261->aw_pa, true);
+		} else {
+			aw88261_dev_uls_hmute(aw88261->aw_pa, false);
+			aw88261_dev_mute(aw88261->aw_pa, false);
+		}
+	}
 
 	return 1;
 }
