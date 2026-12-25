@@ -57,6 +57,10 @@
 bool dpu_use_virtual_planes = true;
 module_param(dpu_use_virtual_planes, bool, 0);
 
+bool dpu_quad_mixer;
+MODULE_PARM_DESC(dpu_quad_mixer, "Drive a dual-DSI DSC panel with four mixers in every mode and lower the core clock to match (default: N). Takes effect when the display is next turned on");
+module_param(dpu_quad_mixer, bool, 0600);
+
 static int dpu_kms_hw_init(struct msm_kms *kms);
 static void _dpu_kms_mmu_destroy(struct dpu_kms *dpu_kms);
 

@@ -1517,10 +1517,13 @@ static struct msm_display_topology dpu_crtc_get_topology(
 
 	/*
 	 * Two mixers per interface only when one per interface cannot take
-	 * the width or the pixel rate of the mode.
+	 * the width or the pixel rate of the mode, or when asked for: four
+	 * mixers need half the core clock of two.
 	 */
 	if ((mode->hdisplay > (dpu_kms->catalog->caps->max_mixer_width * num_rt_intf)) ||
-	    !dpu_crtc_mixers_fit(dpu_kms, mode, max(num_rt_intf, 1)))
+	    !dpu_crtc_mixers_fit(dpu_kms, mode, max(num_rt_intf, 1)) ||
+	    (to_dpu_crtc_state(crtc_state)->quad_mixer &&
+	     topology.num_dsc && num_rt_intf == 2))
 		topology.num_lm = num_rt_intf * 2;
 	else {
 		topology.num_lm = (mode->hdisplay > MAX_HDISPLAY_SPLIT) ?
@@ -1560,7 +1563,7 @@ static int dpu_crtc_assign_resources(struct drm_crtc *crtc,
 	int i, num_lm, num_ctl, num_dspp;
 	struct dpu_kms *dpu_kms = _dpu_crtc_get_kms(crtc);
 	struct dpu_global_state *global_state;
-	struct dpu_crtc_state *cstate;
+	struct dpu_crtc_state *cstate = to_dpu_crtc_state(crtc_state);
 	struct msm_display_topology topology;
 	bool color;
 	int ret;
@@ -1581,6 +1584,15 @@ static int dpu_crtc_assign_resources(struct drm_crtc *crtc,
 	topology = dpu_crtc_get_topology(crtc, dpu_kms, crtc_state);
 	ret = dpu_rm_reserve(&dpu_kms->rm, global_state,
 			     crtc_state->crtc, &topology);
+	if (ret && cstate->quad_mixer &&
+	    (crtc_state->mode_changed || crtc_state->connectors_changed)) {
+		/* Another display holds the blocks: do without the split. */
+		dpu_rm_release(global_state, crtc);
+		cstate->quad_mixer = false;
+		topology = dpu_crtc_get_topology(crtc, dpu_kms, crtc_state);
+		ret = dpu_rm_reserve(&dpu_kms->rm, global_state,
+				     crtc_state->crtc, &topology);
+	}
 	if (ret && !color && topology.num_dspp) {
 		/*
 		 * When another display (e.g. internal panel in 4:4:2 quad-pipe)
@@ -1594,8 +1606,6 @@ static int dpu_crtc_assign_resources(struct drm_crtc *crtc,
 	}
 	if (ret)
 		return ret;
-
-	cstate = to_dpu_crtc_state(crtc_state);
 
 	num_ctl = dpu_rm_get_assigned_resources(&dpu_kms->rm, global_state,
 						crtc_state->crtc,
@@ -1652,6 +1662,14 @@ int dpu_crtc_check_mode_changed(struct drm_crtc_state *old_crtc_state,
 	    (!clone_mode_requested && clone_mode_enabled))
 		new_crtc_state->mode_changed = true;
 
+	/*
+	 * A display that comes back on keeps its mixers unless the mode
+	 * changed; make it one if dpu_quad_mixer was written meanwhile.
+	 */
+	if (new_crtc_state->active && !old_crtc_state->active &&
+	    to_dpu_crtc_state(new_crtc_state)->quad_mixer != READ_ONCE(dpu_quad_mixer))
+		new_crtc_state->mode_changed = true;
+
 	return 0;
 }
 
@@ -1678,6 +1696,13 @@ static int dpu_crtc_atomic_check(struct drm_crtc *crtc,
 	    !dpu_lutdma_ready(kms->lutdma))
 		return -EIO;
 
+
+	/*
+	 * Only a full modeset updates the encoder's blocks along with the
+	 * CRTC's, a colour change reallocates them in place.
+	 */
+	if (crtc_state->mode_changed || crtc_state->connectors_changed)
+		cstate->quad_mixer = READ_ONCE(dpu_quad_mixer);
 
 	/* don't reallocate resources if only ACTIVE has beeen changed */
 	if (crtc_state->mode_changed || crtc_state->connectors_changed ||
@@ -1812,6 +1837,17 @@ unsigned int dpu_crtc_get_num_lm(const struct drm_crtc_state *state)
 	struct dpu_crtc_state *cstate = to_dpu_crtc_state(state);
 
 	return cstate->num_mixers;
+}
+
+/**
+ * dpu_crtc_quad_split - Whether planes and core clock follow a four mixer split
+ * @state: Pointer to drm crtc state object
+ */
+bool dpu_crtc_quad_split(const struct drm_crtc_state *state)
+{
+	struct dpu_crtc_state *cstate = to_dpu_crtc_state(state);
+
+	return cstate->quad_mixer && cstate->num_mixers == CRTC_QUAD_MIXERS;
 }
 
 #ifdef CONFIG_DEBUG_FS

@@ -163,7 +163,7 @@ static u64 _dpu_plane_calc_bw(const struct dpu_mdss_cfg *catalog,
  * Clock equation: dst_w * v_total * fps * (src_h / dst_h)
  */
 static u64 _dpu_plane_calc_clk(const struct drm_display_mode *mode,
-		struct dpu_sw_pipe_cfg *pipe_cfg)
+		const struct dpu_sw_pipe_cfg *pipe_cfg)
 {
 	int dst_width, src_height, dst_height, fps;
 	u64 plane_clk;
@@ -182,6 +182,24 @@ static u64 _dpu_plane_calc_clk(const struct drm_display_mode *mode,
 	}
 
 	return plane_clk;
+}
+
+/**
+ * dpu_plane_calc_clk - calculate clock required for the busiest pipe of a plane
+ * @mode: Pointer to drm display mode
+ * @pstate: Pointer to plane state, already split into pipes
+ */
+u64 dpu_plane_calc_clk(const struct drm_display_mode *mode,
+		       const struct dpu_plane_state *pstate)
+{
+	u64 clk = 0;
+	int i;
+
+	for (i = 0; i < PIPES_PER_PLANE; i++)
+		if (drm_rect_width(&pstate->pipe_cfg[i].src_rect))
+			clk = max(clk, _dpu_plane_calc_clk(mode, &pstate->pipe_cfg[i]));
+
+	return clk;
 }
 
 /**
@@ -881,7 +899,7 @@ static int dpu_plane_split(struct drm_plane *plane,
 	const struct drm_display_mode *mode = &crtc_state->adjusted_mode;
 	uint32_t max_linewidth;
 	u32 num_lm;
-	int stage_id, num_stages;
+	int stage_id, num_stages, max_dst_width;
 
 	max_linewidth = pdpu->catalog->caps->max_linewidth;
 
@@ -891,6 +909,13 @@ static int dpu_plane_split(struct drm_plane *plane,
 		num_stages = (num_lm + 1) / 2;
 	else
 		num_stages = 1;
+
+	/*
+	 * At 120 Hz one SSPP can still feed both mixers of a pair, but only at
+	 * the core clock the split is there to avoid: give each mixer its own.
+	 */
+	max_dst_width = dpu_crtc_quad_split(crtc_state) ?
+			mode->hdisplay / num_lm : mode->hdisplay;
 
 	/*
 	 * The loop below only rewrites the configs of the stages in use. Clear
@@ -958,6 +983,8 @@ static int dpu_plane_split(struct drm_plane *plane,
 
 		/* Split wide rect into 2 rect */
 		if ((drm_rect_width(&pipe_cfg->src_rect) > max_linewidth) ||
+		    (drm_rect_width(&pipe_cfg->dst_rect) > max_dst_width &&
+		     drm_rect_width(&pipe_cfg->src_rect) > 1) ||
 		     _dpu_plane_calc_clk(mode, pipe_cfg) > max_mdp_clk_rate) {
 
 			if (drm_rect_width(&pipe_cfg->src_rect) > 2 * max_linewidth) {
@@ -1593,17 +1620,13 @@ static void dpu_plane_sspp_atomic_update(struct drm_plane *plane,
 		pstate->needs_qos_remap = false;
 
 	pstate->plane_fetch_bw = 0;
-	pstate->plane_clk = 0;
 	for (i = 0; i < PIPES_PER_PLANE; i++) {
 		if (!drm_rect_width(&pstate->pipe_cfg[i].src_rect))
 			continue;
 		pstate->plane_fetch_bw += _dpu_plane_calc_bw(pdpu->catalog, fmt,
 							     &crtc->mode, &pstate->pipe_cfg[i]);
-
-		pstate->plane_clk = max(pstate->plane_clk,
-					_dpu_plane_calc_clk(&crtc->mode,
-							    &pstate->pipe_cfg[i]));
 	}
+	pstate->plane_clk = dpu_plane_calc_clk(&crtc->mode, pstate);
 }
 
 static void _dpu_plane_atomic_disable(struct drm_plane *plane)
