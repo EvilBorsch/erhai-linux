@@ -470,6 +470,13 @@ void msm_devfreq_suspend(struct msm_gpu *gpu)
 
 	cancel_idle_work(df);
 	cancel_boost_work(df);
+
+	/*
+	 * The work that was to end a boost is gone, so end it here. A minimum
+	 * clock left behind would hold for good: msm_devfreq_active() takes it
+	 * for one that someone asked for.
+	 */
+	dev_pm_qos_update_request(&df->boost_freq, 0);
 }
 
 static void msm_devfreq_boost_work(struct kthread_work *work)
