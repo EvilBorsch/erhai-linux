@@ -22,7 +22,9 @@ static struct msm_gpu *fctx2gpu(struct msm_fence_context *fctx)
  * a browser scrolling at 120 Hz held an Adreno at its top OPP with every
  * frame on time and the GPU under 40 % busy.
  */
-#define MSM_DEADLINE_LEAD_US	1000
+static unsigned int deadline_lead_us = 1000;
+MODULE_PARM_DESC(deadline_lead_us, "Raise the GPU clock for a fence still pending this long before its deadline, in us (0 = never, default 1000)");
+module_param(deadline_lead_us, uint, 0600);
 
 static enum hrtimer_restart deadline_timer(struct hrtimer *t)
 {
@@ -142,15 +144,19 @@ static void msm_fence_set_deadline(struct dma_fence *fence, ktime_t deadline)
 	struct msm_fence *f = to_msm_fence(fence);
 	struct msm_fence_context *fctx = f->fctx;
 	uint32_t seqno = (uint32_t)fence->seqno;
+	unsigned int lead_us = READ_ONCE(deadline_lead_us);
 	unsigned long flags;
 	bool arm = false;
 	ktime_t now;
+
+	if (!lead_us)
+		return;
 
 	spin_lock_irqsave(&fctx->spinlock, flags);
 	now = ktime_get();
 
 	/*
-	 * One timer serves the context: it fires MSM_DEADLINE_LEAD_US before
+	 * One timer serves the context: it fires deadline_lead_us before
 	 * the earliest pending deadline and boosts unless the newest fence given a
 	 * deadline has signaled. Fences of a context signal in order, so that
 	 * fence covers the earlier ones. Seqnos wrap (a context starts 256
@@ -178,11 +184,11 @@ static void msm_fence_set_deadline(struct dma_fence *fence, ktime_t deadline)
 
 	if (arm) {
 		/*
-		 * Set timer to trigger boost MSM_DEADLINE_LEAD_US before the
+		 * Set timer to trigger boost deadline_lead_us before the
 		 * deadline, or if we are already closer to it schedule boost
 		 * work immediately.
 		 */
-		deadline = ktime_sub(deadline, us_to_ktime(MSM_DEADLINE_LEAD_US));
+		deadline = ktime_sub(deadline, us_to_ktime(lead_us));
 
 		if (ktime_after(now, deadline)) {
 			kthread_queue_work(fctx2gpu(fctx)->worker,
