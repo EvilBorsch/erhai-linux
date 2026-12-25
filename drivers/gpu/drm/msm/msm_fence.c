@@ -24,7 +24,7 @@ static struct msm_gpu *fctx2gpu(struct msm_fence_context *fctx)
  */
 static unsigned int deadline_lead_us = 1000;
 MODULE_PARM_DESC(deadline_lead_us, "Raise the GPU clock for a fence still pending this long before its deadline, in us (0 = never, default 1000)");
-module_param(deadline_lead_us, uint, 0600);
+module_param(deadline_lead_us, uint, 0644);
 
 static enum hrtimer_restart deadline_timer(struct hrtimer *t)
 {
