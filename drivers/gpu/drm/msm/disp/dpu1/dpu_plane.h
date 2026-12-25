@@ -60,6 +60,9 @@ struct drm_plane *dpu_plane_init_virtual(struct drm_device *dev,
 					 enum drm_plane_type type,
 					 unsigned long possible_crtcs);
 
+u64 dpu_plane_calc_clk(const struct drm_display_mode *mode,
+		       const struct dpu_plane_state *pstate);
+
 int dpu_plane_color_fill(struct drm_plane *plane,
 		uint32_t color, uint32_t alpha);
 

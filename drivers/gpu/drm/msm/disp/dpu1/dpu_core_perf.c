@@ -88,6 +88,7 @@ static u64 _dpu_core_perf_calc_clk(const struct dpu_perf_cfg *perf_cfg,
 		struct drm_crtc *crtc, struct drm_crtc_state *state)
 {
 	struct drm_plane *plane;
+	const struct drm_plane_state *plane_state;
 	struct dpu_plane_state *pstate;
 	struct drm_display_mode *mode;
 	u64 mode_clk;
@@ -95,6 +96,24 @@ static u64 _dpu_core_perf_calc_clk(const struct dpu_perf_cfg *perf_cfg,
 	mode = &state->adjusted_mode;
 
 	mode_clk = (u64)mode->vtotal * mode->hdisplay * drm_mode_vrefresh(mode);
+
+	/*
+	 * Undivided, the pixel rate of a big panel covers any plane. Divided by
+	 * the mixers, a scaled down plane can need more, from its first frame:
+	 * plane->state below still is the previous commit's.
+	 */
+	if (dpu_crtc_quad_split(state)) {
+		do_div(mode_clk, dpu_crtc_get_num_lm(state));
+
+		drm_atomic_crtc_state_for_each_plane_state(plane, plane_state, state) {
+			if (!plane_state->visible)
+				continue;
+			pstate = to_dpu_plane_state(plane_state);
+			mode_clk = max(mode_clk, dpu_plane_calc_clk(mode, pstate));
+		}
+
+		return dpu_core_perf_adjusted_mode_clk(mode_clk, perf_cfg);
+	}
 
 	drm_atomic_crtc_for_each_plane(plane, crtc) {
 		pstate = to_dpu_plane_state(plane->state);

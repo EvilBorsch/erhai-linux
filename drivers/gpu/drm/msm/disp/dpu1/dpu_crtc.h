@@ -198,6 +198,7 @@ struct dpu_crtc {
  * @property_values: Current crtc property values
  * @input_fence_timeout_ns : Cached input fence timeout, in ns
  * @new_perf: new performance state being requested
+ * @quad_mixer    : msm.dpu_quad_mixer as of the last full modeset
  * @num_mixers    : Number of mixers in use
  * @mixers        : List of active mixers
  * @num_ctls      : Number of ctl paths in use
@@ -217,6 +218,7 @@ struct dpu_crtc_state {
 	struct dpu_core_perf_params new_perf;
 
 	/* HW Resources reserved for the crtc */
+	bool quad_mixer;
 	u32 num_mixers;
 	struct dpu_crtc_mixer mixers[CRTC_QUAD_MIXERS];
 
@@ -268,6 +270,8 @@ static inline enum dpu_crtc_client_type dpu_crtc_get_client_type(
 void dpu_crtc_frame_event_cb(struct drm_crtc *crtc, u32 event);
 
 unsigned int dpu_crtc_get_num_lm(const struct drm_crtc_state *state);
+
+bool dpu_crtc_quad_split(const struct drm_crtc_state *state);
 
 struct dpu_kms;
 
