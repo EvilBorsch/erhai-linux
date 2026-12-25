@@ -227,13 +227,22 @@ static int msm_devfreq_governor_target(struct device *dev, unsigned long *freq,
 	df->active_sample = false;
 
 	/*
-	 * A boost floor hides how far below it the governor went: keep the
-	 * earlier choice when it was no higher.
+	 * A QoS minimum hides how far below it the governor went. Work that
+	 * out from the window with the governor's own rule: a compositor holds
+	 * its minimum for seconds, and when it lets go, the choice from before
+	 * says nothing about the load that is running now.
 	 */
 	boost = (unsigned long)dev_pm_qos_read_value(dev,
 			DEV_PM_QOS_MIN_FREQUENCY) * HZ_PER_KHZ;
-	df->governor_freq = *freq > boost ? *freq :
-			    min(df->governor_freq, *freq);
+	df->governor_freq = *freq;
+	if (*freq <= boost && window->total_time) {
+		u64 load = div64_u64((u64)now * window->busy_time * 100,
+				     (u64)window->total_time *
+				     (tuning->upthreshold -
+				      tuning->downdifferential / 2));
+
+		df->governor_freq = min_t(u64, *freq, load);
+	}
 
 	return msm_devfreq_target(dev, freq, flags);
 }
