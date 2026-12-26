@@ -151,11 +151,11 @@ static void sync_for_device(struct msm_gem_object *msm_obj)
 	dma_map_sgtable(dev, msm_obj->sgt, DMA_BIDIRECTIONAL, 0);
 }
 
-static void sync_for_cpu(struct msm_gem_object *msm_obj)
+static void sync_for_cpu(struct msm_gem_object *msm_obj, unsigned long attrs)
 {
 	struct device *dev = msm_obj->base.dev->dev;
 
-	dma_unmap_sgtable(dev, msm_obj->sgt, DMA_BIDIRECTIONAL, 0);
+	dma_unmap_sgtable(dev, msm_obj->sgt, DMA_BIDIRECTIONAL, attrs);
 }
 
 static void update_lru_active(struct drm_gem_object *obj)
@@ -248,7 +248,13 @@ static struct page **get_pages(struct drm_gem_object *obj)
 	return msm_obj->pages;
 }
 
-static void put_pages(struct drm_gem_object *obj)
+/*
+ * With @discard nobody reads the contents again, only the pages go back to the
+ * system. Invalidating the CPU caches for them line by line, 6 ms for 32 MB,
+ * would buy nothing: the CPU has written none of these lines since they were
+ * mapped for the GPU, and the next owner of a page writes it before reading it.
+ */
+static void put_pages(struct drm_gem_object *obj, bool discard)
 {
 	struct msm_gem_object *msm_obj = to_msm_bo(obj);
 
@@ -266,7 +272,8 @@ static void put_pages(struct drm_gem_object *obj)
 			 * GPU, etc. are not coherent:
 			 */
 			if (msm_obj->flags & MSM_BO_WC)
-				sync_for_cpu(msm_obj);
+				sync_for_cpu(msm_obj, discard ?
+					     DMA_ATTR_SKIP_CPU_SYNC : 0);
 
 			sg_free_table(msm_obj->sgt);
 			kfree(msm_obj->sgt);
@@ -886,7 +893,7 @@ void msm_gem_purge(struct drm_gem_object *obj)
 
 	drm_vma_node_unmap(&obj->vma_node, dev->anon_inode->i_mapping);
 
-	put_pages(obj);
+	put_pages(obj, true);
 
 	mutex_lock(&dev->gem_lru_mutex);
 	/* A one-way transition: */
@@ -922,7 +929,7 @@ void msm_gem_evict(struct drm_gem_object *obj)
 
 	drm_vma_node_unmap(&obj->vma_node, dev->anon_inode->i_mapping);
 
-	put_pages(obj);
+	put_pages(obj, false);
 }
 
 void msm_gem_vunmap(struct drm_gem_object *obj)
@@ -1143,7 +1150,7 @@ static void msm_gem_free_object(struct drm_gem_object *obj)
 			drm_prime_gem_destroy(obj, msm_obj->sgt);
 	} else {
 		msm_gem_vunmap(obj);
-		put_pages(obj);
+		put_pages(obj, true);
 	}
 
 	/*
