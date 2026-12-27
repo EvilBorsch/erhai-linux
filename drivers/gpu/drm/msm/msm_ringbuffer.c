@@ -116,6 +116,18 @@ struct msm_ringbuffer *msm_ringbuffer_new(struct msm_gpu *gpu, int id,
 	ring->memptrs = memptrs;
 	ring->memptrs_iova = memptrs_iova;
 
+	/*
+	 * A frame's job is ready by the time it gets here, and any wait for a
+	 * CPU behind ordinary threads makes the frame late.
+	 */
+	ring->submit_wq = alloc_ordered_workqueue("%s", WQ_HIGHPRI | WQ_MEM_RECLAIM,
+						  args.name);
+	if (!ring->submit_wq) {
+		ret = -ENOMEM;
+		goto fail;
+	}
+	args.submit_wq = ring->submit_wq;
+
 	ret = drm_sched_init(&ring->sched, &args);
 	if (ret)
 		goto fail;
@@ -143,6 +155,9 @@ void msm_ringbuffer_destroy(struct msm_ringbuffer *ring)
 
 	if (ring->sched_initialized)
 		drm_sched_fini(&ring->sched);
+
+	if (ring->submit_wq)
+		destroy_workqueue(ring->submit_wq);
 
 	msm_fence_context_free(ring->fctx);
 

@@ -57,6 +57,7 @@ struct msm_ringbuffer {
 	 */
 	struct rcu_head rcu;
 	struct drm_gpu_scheduler sched;
+	struct workqueue_struct *submit_wq;
 	bool sched_initialized;
 
 	/*
