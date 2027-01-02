@@ -57,7 +57,6 @@ static void msm_gem_close(struct drm_gem_object *obj, struct drm_file *file)
 	struct msm_drm_private *priv = obj->dev->dev_private;
 	struct msm_context *ctx = file->driver_priv;
 	struct drm_exec exec;
-	long ret;
 
 	update_ctx_mem(file, -obj->size);
 	msm_gem_vma_put(obj);
@@ -79,22 +78,21 @@ static void msm_gem_close(struct drm_gem_object *obj, struct drm_file *file)
 		return;
 
 	/*
-	 * Recovery may be unable to stop DMA. In that case it must retain
-	 * pending fences and BO references, but close must still let the
-	 * process exit. Leave the mappings to msm_gem_free_object() instead
-	 * of unmapping memory that the GPU might still access. The same is
-	 * safe if a signal interrupts the wait: submits hold the BO and VM.
+	 * Nothing else tears these mappings down: the drm_gpuvm_bo behind them
+	 * holds a reference to the BO and to the VM, so msm_gem_free_object()
+	 * is not reached while they exist, and msm_gem_vm_close() skips kernel
+	 * managed VMs. The wait must not end early because of a signal then,
+	 * and a killed process closes its handles with one pending.
 	 *
-	 * Recheck the terminal state once a second; this is not a deadline
-	 * for releasing buffers or for completing externally owned fences.
+	 * A hung GPU delays this until the hangcheck has signaled the fences.
+	 * They stay pending only if recovery could not stop DMA. Keep the
+	 * mappings in that case, as the GPU might still access the memory, and
+	 * let the process exit. Recheck that terminal state once a second.
 	 */
 	while (!dma_resv_test_signaled(obj->resv, DMA_RESV_USAGE_BOOKKEEP)) {
 		if (READ_ONCE(priv->gpu->wedged))
 			return;
-		ret = dma_resv_wait_timeout(obj->resv, DMA_RESV_USAGE_BOOKKEEP,
-					    true, HZ);
-		if (ret < 0)
-			return;
+		dma_resv_wait_timeout(obj->resv, DMA_RESV_USAGE_BOOKKEEP, false, HZ);
 	}
 
 	msm_gem_lock_vm_and_obj(&exec, obj, ctx->vm);
