@@ -1819,7 +1819,8 @@ static int fastrpc_device_release(struct inode *inode, struct file *file)
 {
 	struct fastrpc_user *fl = (struct fastrpc_user *)file->private_data;
 	struct fastrpc_channel_ctx *cctx = fl->cctx;
-	struct fastrpc_invoke_ctx *ctx, *n;
+	struct fastrpc_invoke_ctx *ctx;
+	LIST_HEAD(drain);
 	unsigned int parked = 0;
 	int release_err;
 
@@ -1830,9 +1831,18 @@ static int fastrpc_device_release(struct inode *inode, struct file *file)
 	 * fd is closed. Drop the worker ref only if the DSP confirmed it is
 	 * done with the process; otherwise leave ctx linked so a real answer
 	 * or a later SSR can still release it.
+	 *
+	 * fl->lock is dropped for each ctx, and a late answer may free
+	 * another one meanwhile: take them one at a time off a private list,
+	 * which context_free() unlinks from under the same lock. A ctx taken
+	 * off is alive, it still holds the invoker ref, and goes to pending
+	 * so a later SSR still finds it.
 	 */
 	spin_lock(&fl->lock);
-	list_for_each_entry_safe(ctx, n, &fl->interrupted, node) {
+	list_splice_init(&fl->interrupted, &drain);
+	while ((ctx = list_first_entry_or_null(&drain, struct fastrpc_invoke_ctx,
+					       node))) {
+		list_move_tail(&ctx->node, &fl->pending);
 		ctx->retval = -EPIPE;
 		complete(&ctx->work);
 		spin_unlock(&fl->lock);

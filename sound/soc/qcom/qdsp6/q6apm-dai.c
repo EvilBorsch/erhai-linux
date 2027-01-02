@@ -425,13 +425,31 @@ static int q6apm_dai_ack(struct snd_soc_component *component, struct snd_pcm_sub
 {
 	struct snd_pcm_runtime *runtime = substream->runtime;
 	struct q6apm_dai_rtd *prtd = runtime->private_data;
+	snd_pcm_uframes_t avail;
 	int i, ret = 0, avail_periods;
 
 	if (q6apm_is_graph_in_push_pull_mode(prtd->graph))
 		return 0;
 
 	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK) {
-		avail_periods = (runtime->control->appl_ptr - prtd->queue_ptr)/runtime->period_size;
+		/*
+		 * A stopped stream queues nothing. A stop, an underrun
+		 * included, puts queue_ptr back to 0 while appl_ptr keeps its
+		 * value until the next prepare, and an application may still
+		 * move appl_ptr in between. The distance between the two is
+		 * then no number of periods to send: it would queue the few
+		 * buffers of the ring over and over, until the transport has
+		 * no room left and the DSP no longer answers.
+		 */
+		if (prtd->state != Q6APM_STREAM_RUNNING)
+			return 0;
+
+		/* Never more than the ring holds. */
+		avail = runtime->control->appl_ptr - prtd->queue_ptr;
+		if (avail > runtime->buffer_size)
+			return 0;
+
+		avail_periods = avail / runtime->period_size;
 		for (i = 0; i < avail_periods; i++) {
 			ret = q6apm_write_async(prtd->graph, prtd->pcm_count, 0, 0, NO_TIMESTAMP);
 			if (ret < 0) {
